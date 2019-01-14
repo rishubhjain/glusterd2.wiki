@@ -10,7 +10,7 @@ OS: Fedora 29<br/>
 RAM: 128 GB<br/>
 CPUs: 24<br/>
 
-#### Deploying Kubernetes on bare metal machines:
+### Deploying Kubernetes on bare metal machines:
 
 ##### Cluster details:
 
@@ -18,7 +18,7 @@ Total number of nodes : 3 {Node1: kube1, Node2: kube2, Node3: kube3}<br/>
 Master nodes : 1 {kube1}<br/>
 Kube nodes: 3<br/>
 
-##### Steps to install Kubernetes:
+#### Steps to install Kubernetes:
 
 1. Install ansible on master node:<br/>
    `$ yum install ansible`
@@ -89,11 +89,11 @@ Kube nodes: 3<br/>
 
     The status of all the nodes should be in READY state.
 
-**PS: In case deploy kubernetes fails then please check the troubleshooting section.**
+> Note: In case deploy kubernetes fails then please check the troubleshooting section.
 
-#### Deploying GCS on kubernetes cluster:
+### Deploying GCS on kubernetes cluster:
 
-##### Steps to install GCS:
+#### Steps to install GCS:
 
 1. To deploy GCS on kubernetes cluster we will execute the deploy-gcs.yml file using ansible from master node(kube 1). The deploy-gcs.yml file is present under deploy directory.<br />
    `$ ansible-playbook -i <path to inventory file>/<name of inventory file>  <path to deploy-gcs.yml file>/deploy-gcs.yml`.
@@ -134,4 +134,63 @@ All commands are to be executed on the master node.<br />
 
    If the PVC is in BOUND state then the volume is created and can be used now.
 
+#### Creating parallel PVCs:
+
+To create parallel PVCs, run the "pvc create" command in loop without waiting for the previous PVC to be in BOUND state. You will have to change the name of pvc in the pvc.yaml file to create a new pvc.<br />
+
+To create parallel PVC using python:<br />
+```
+import re
+import os
+for i in range(1, 500):
+    # Changing name of PVC before creating. 
+    fp = open(r'pvc.yaml', 'r')
+    new_name = 'gcs-pvc' + str(i)
+    replace_data = fp.read().replace('gcs-pvc', new_name)
+    fp.seek(0,0)
+    fw = open(r'pvc.yaml', 'w')
+    fw.write(replace_data)
+    fw.seek(0,0)
+    # Create PVC
+    os.system('kubectl create -f pvc.yaml')
+    # Renaming PVC back to original name
+    fp = open(r'pvc.yaml', 'r')
+    replace_data = fp.read().replace(new_name, 'gcs-pvc')
+    fp.seek(0, 0)
+    fw = open(r'pvc.yaml', 'w')
+    fw.write(replace_data)
+    fw.seek(0, 0)
+```
+
+### Scale Testing results:
+
+We deployed GCS by following the steps mentioned above. We created 1000 volumes in batch of 250, and deleted 1000 volumes in the batch of 10. The scale testing results can be found in this [speadsheet](https://docs.google.com/spreadsheets/d/1nqySz3R2uR7MUPWWxzJMVWETMob-Mkwh67HmP6QHPDQ/edit?usp=sharing).
+
+### Remove GCS setup
+
+To remove gcs setup, run:<br />
+`$ kubectl delete namespace gcs`
+
+> Note : wait for the command to complete.
+
+### Remove kubernetes cluster
+
+To remove the kubernetes setup, run:<br />
+`$ ansible-playbook -i <path to inventory file>/<name of inventory file>  <path to deploy directory>/deploy/kubespray/reset.yml`
+
 ### Troubleshooting
+
+* If deploying kubernetes fails with error: `Failure: "No package docker-ce available.` <br />
+  Then one must manually install docker-ce on the system.
+  ##### In Centos:<br />
+  `$ yum install docker` <br />
+  `$ systemctl status docker  #To check whether docker is runnning or not` <br />
+  ##### In Fedora
+  ```
+  $ sudo dnf -y install dnf-plugins-core
+  $ sudo dnf config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo
+  $ sudo dnf config-manager --set-enabled docker-ce-edge
+  $ sudo dnf config-manager --set-enabled docker-ce-test
+  $ sudo dnf install docker-ce
+  $ sudo systemctl start docker
+  ```
